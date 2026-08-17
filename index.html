@@ -1,0 +1,70 @@
+# Z-Project<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Z Project - Kompresor Video Online</title>
+  <style>
+    body{background:#090d16;color:#fff;font-family:sans-serif;display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0;padding:20px;box-sizing:border-box}
+    .card{background:#111827;border:1px solid #1f2937;padding:25px;border-radius:16px;width:100%;max-width:400px;text-align:center}
+    h1{color:#818cf8;margin-bottom:15px;font-size:1.5rem}
+    input,select,button{width:100%;padding:12px;margin:8px 0;border-radius:8px;border:none;background:#1f2937;color:#fff;font-size:0.95rem;box-sizing:border-box}
+    button{background:#6366f1;font-weight:bold;cursor:pointer;margin-top:15px}
+    button:disabled{background:#374151;color:#9ca3af}
+    .btn-dl{display:none;background:#10b981;text-decoration:none;color:#fff;font-weight:bold;padding:12px;border-radius:8px;margin-top:15px;box-sizing:border-box}
+    .status{margin-top:10px;font-size:0.85rem;color:#9ca3af}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Z PROJECT</h1>
+    <input type="file" id="vIn" accept="video/*">
+    <select id="sSel">
+      <option value="0.5">Resolusi 50% (Rekomendasi)</option>
+      <option value="0.75">Resolusi 75%</option>
+      <option value="1">Original</option>
+    </select>
+    <select id="bSel">
+      <option value="1200000">1.2 Mbps (Sedang)</option>
+      <option value="600000">600 Kbps (Kecil)</option>
+    </select>
+    <button id="btn">Mulai Kompresi</button>
+    <div class="status" id="st">Pilih file video</div>
+    <a id="dl" class="btn-dl" download="ZProject_Video.webm">Download Hasil</a>
+  </div>
+  <video id="vid" style="display:none" muted playsinline></video>
+  <canvas id="cv" style="display:none"></canvas>
+  <script>
+    const $=i=>document.getElementById(i);
+    let f=null;
+    $('vIn').onchange=e=>{f=e.target.files[0];if(f)$('st').innerText=f.name+' ('+(f.size/1048576).toFixed(2)+' MB)'};
+    $('btn').onclick=async()=>{
+      if(!f)return alert('Pilih video!');
+      $('btn').disabled=true;$('st').innerText='Memproses...';$('dl').style.display='none';
+      const url=URL.createObjectURL(f);$('vid').src=url;
+      $('vid').onloadedmetadata=async()=>{
+        const sc=parseFloat($('sSel').value);
+        $('cv').width=Math.floor($('vid').videoWidth*sc);
+        $('cv').height=Math.floor($('vid').videoHeight*sc);
+        const stream=$('cv').captureStream(30);
+        if($('vid').captureStream){const a=$('vid').captureStream().getAudioTracks()[0];if(a)stream.addTrack(a)}
+        let m;try{m=new MediaRecorder(stream,{videoBitsPerSecond:parseInt($('bSel').value)})}catch(e){m=new MediaRecorder(stream)}
+        const ch=[];m.ondataavailable=e=>ch.push(e.data);
+        m.onstop=()=>{
+          const b=new Blob(ch,{type:'video/webm'});
+          $('dl').href=URL.createObjectURL(b);
+          $('dl').style.display='block';
+          $('st').innerText='Selesai! '+(b.size/1048576).toFixed(2)+' MB';
+          $('btn').disabled=false
+        };
+        m.start();$('vid').currentTime=0;await $('vid').play();
+        const ctx=$('cv').getContext('2d');
+        (function p(){
+          if(!$('vid').ended&&!$('vid').paused){ctx.drawImage($('vid'),0,0,$('cv').width,$('cv').height);requestAnimationFrame(p)}
+          else m.stop()
+        })()
+      }
+    };
+  </script>
+</body>
+</html>
